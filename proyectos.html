@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Proyectos - FotoSelect</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #f6f8fa; }
+    .sidebar { width: 220px; background:#07141a; color: #bfeff5; min-height:100vh; padding:20px 10px; }
+    .sidebar .btn-cat { width:100%; margin-bottom:12px; text-align:left; background:#9beef8; color:#07141a; border-radius:10px; }
+    .topbar { background:#07141a; color:#bfeff5; padding:10px 18px; }
+    .card-folder { border-radius:12px; height:140px; display:flex; align-items:center; justify-content:center; flex-direction:column; cursor:pointer; }
+    .folder-icon { font-size:46px; margin-bottom:8px; }
+    .shadow-drop { box-shadow: 0 22px 40px rgba(7,20,26,0.25); }
+    .empty-state { color:#6c7b86; min-height:220px; display:flex; align-items:center; justify-content:center; flex-direction:column; }
+  </style>
+</head>
+<body>
+
+<div class="d-flex">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar d-flex flex-column">
+    <h5 class="mb-3">CATEGORÍAS</h5>
+    <div id="catsList" class="mb-3"></div>
+    <button id="btnNewCat" class="btn btn-outline-light mt-auto">+ Nueva Categoría</button>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="flex-fill">
+    <div class="topbar d-flex justify-content-between align-items-center">
+      <div>
+        <strong id="pageTitle">PLAN BÁSICO</strong>
+        <div class="small">Listado de proyectos</div>
+      </div>
+      <div>
+        <button id="btnBack" class="btn btn-sm btn-light me-2">← Volver</button>
+        <button id="btnNewProject" class="btn btn-sm btn-primary">+ Nuevo Proyecto</button>
+      </div>
+    </div>
+
+    <div class="container py-4">
+      <div id="projectsGrid" class="row g-3"></div>
+      <div id="emptyBox" class="empty-state mt-4 d-none">
+        <div style="font-size:40px">📁</div>
+        <p class="mt-2">No hay proyectos en esta categoría.</p>
+        <button id="emptyCreate" class="btn btn-primary">Crear primer proyecto</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modales -->
+<!-- Crear Categoría -->
+<div class="modal fade" id="modalNewCat" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="formNewCat">
+        <div class="modal-header">
+          <h5 class="modal-title">Crear categoría</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label>Nombre de la categoría</label>
+            <input id="catName" class="form-control" placeholder="Ej: Plano Básico (10 fotos)" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Crear</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Crear Proyecto -->
+<div class="modal fade" id="modalNewProj" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="formNewProj">
+        <div class="modal-header">
+          <h5 class="modal-title">Nuevo proyecto</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label>Nombre del cliente / proyecto</label>
+            <input id="projName" class="form-control" placeholder="Ej: Fabrizio & Dayane" required>
+          </div>
+          <div class="mb-3">
+            <label>Descripción (opcional)</label>
+            <input id="projDesc" class="form-control" placeholder="Boda - 10 fotos">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal" type="button">Cancelar</button>
+          <button class="btn btn-primary" type="submit">Crear proyecto</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  // Helpers para localStorage
+  const read = (k) => {
+    try { return JSON.parse(localStorage.getItem(k)) || null; } catch(e){ return null; }
+  };
+  const write = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+  // Keys
+  const KEY_CATS = 'fotoselect_categories';
+  const KEY_PROJS = 'fotoselect_projects';
+  const KEY_SELECTED = 'fotoselect_selected_category';
+  const KEY_CURRENT = 'fotoselect_current_project';
+
+  // Inicializa con datos de ejemplo si está vacío
+  function ensureInitialData(){
+    if(!read(KEY_CATS)){
+      const defaultCats = [
+        "PLANO BÁSICO (10 FOTOS)",
+        "PLANO PRATA (25 FOTOS)",
+        "PLANO OURO (40 FOTOS)",
+        "PLANO PREMIUM (160 FOTOS)"
+      ];
+      write(KEY_CATS, defaultCats);
+    }
+    if(!read(KEY_PROJS)){
+      const defaultProjs = {
+        "PLANO BÁSICO (10 FOTOS)": [
+          { name: "Fabrizio e Dayane", desc: "Boda" },
+          { name: "Jorge e Adoniza", desc: "Couple" },
+          { name: "Isaque e Julia", desc: "Civil" }
+        ],
+        "PLANO PRATA (25 FOTOS)": [],
+        "PLANO OURO (40 FOTOS)": [],
+        "PLANO PREMIUM (160 FOTOS)": []
+      };
+      write(KEY_PROJS, defaultProjs);
+    }
+    if(!localStorage.getItem(KEY_SELECTED)){
+      const cats = read(KEY_CATS);
+      write(KEY_SELECTED, cats[0] || "");
+    }
+  }
+
+  // Render sidebar categories
+  function renderCategories(){
+    const cats = read(KEY_CATS) || [];
+    const container = document.getElementById('catsList');
+    container.innerHTML = '';
+    const selected = localStorage.getItem(KEY_SELECTED);
+    cats.forEach(cat=>{
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-cat';
+      if(cat === selected) btn.classList.add('active');
+      btn.textContent = cat;
+      btn.onclick = () => {
+        write(KEY_SELECTED, cat);
+        renderCategories();
+        renderProjects();
+      };
+      container.appendChild(btn);
+    });
+  }
+
+  // Render projects grid
+  function renderProjects(){
+    const selected = localStorage.getItem(KEY_SELECTED);
+    document.getElementById('pageTitle').textContent = selected || 'Sin categoría';
+    const projects = (read(KEY_PROJS) || {})[selected] || [];
+    const grid = document.getElementById('projectsGrid');
+    grid.innerHTML = '';
+
+    if(!projects.length){
+      document.getElementById('emptyBox').classList.remove('d-none');
+    } else {
+      document.getElementById('emptyBox').classList.add('d-none');
+    }
+
+    projects.forEach((p, i) => {
+      const col = document.createElement('div');
+      col.className = 'col-md-4';
+      col.innerHTML = `
+        <div class="card card-folder shadow-drop p-3">
+          <div class="folder-icon">📁</div>
+          <strong class="text-dark">${p.name}</strong>
+          <div class="small text-muted">${p.desc || ''}</div>
+          <div class="mt-2">
+            <button class="btn btn-sm btn-outline-secondary me-1" data-action="open" data-i="${i}">Abrir</button>
+            <button class="btn btn-sm btn-outline-danger" data-action="del" data-i="${i}">Eliminar</button>
+          </div>
+        </div>`;
+      grid.appendChild(col);
+    });
+
+    // listeners
+    grid.querySelectorAll('[data-action]').forEach(btn=>{
+      btn.addEventListener('click', (ev)=>{
+        const action = btn.getAttribute('data-action');
+        const idx = parseInt(btn.getAttribute('data-i'),10);
+        if(action === 'open') openProjectByIndex(idx);
+        if(action === 'del') deleteProjectByIndex(idx);
+      });
+    });
+  }
+
+  // Crear nueva categoría
+  function createCategory(name){
+    if(!name) return;
+    const cats = read(KEY_CATS) || [];
+    if(cats.includes(name)){
+      alert('La categoría ya existe.');
+      return;
+    }
+    cats.push(name);
+    write(KEY_CATS, cats);
+    const projs = read(KEY_PROJS) || {};
+    projs[name] = [];
+    write(KEY_PROJS, projs);
+    write(KEY_SELECTED, name);
+    renderCategories();
+    renderProjects();
+  }
+
+  // Crear nuevo proyecto
+  function createProject(name, desc){
+    const selected = localStorage.getItem(KEY_SELECTED);
+    if(!selected) { alert('Selecciona una categoría primero.'); return; }
+    const projs = read(KEY_PROJS) || {};
+    projs[selected] = projs[selected] || [];
+    projs[selected].push({name, desc});
+    write(KEY_PROJS, projs);
+    renderProjects();
+  }
+
+  function deleteProjectByIndex(i){
+    if(!confirm('Eliminar proyecto?')) return;
+    const selected = localStorage.getItem(KEY_SELECTED);
+    const projs = read(KEY_PROJS) || {};
+    if(!projs[selected]) return;
+    projs[selected].splice(i,1);
+    write(KEY_PROJS, projs);
+    renderProjects();
+  }
+
+  function openProjectByIndex(i){
+    const selected = localStorage.getItem(KEY_SELECTED);
+    const projs = read(KEY_PROJS) || {};
+    const project = (projs[selected] || [])[i];
+    if(!project) return;
+    // Guardar proyecto actual y redirigir a galeria.html
+    write(KEY_CURRENT, { category: selected, project: project });
+    window.location.href = 'galeria.html';
+  }
+
+  // Eventos DOM
+  document.addEventListener('DOMContentLoaded', () => {
+    ensureInitialData();
+    renderCategories();
+    renderProjects();
+
+    const modalCat = new bootstrap.Modal(document.getElementById('modalNewCat'));
+    const modalProj = new bootstrap.Modal(document.getElementById('modalNewProj'));
+
+    document.getElementById('btnNewCat').addEventListener('click', ()=> modalCat.show());
+    document.getElementById('formNewCat').addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const name = document.getElementById('catName').value.trim();
+      if(name) createCategory(name);
+      document.getElementById('catName').value = '';
+      modalCat.hide();
+    });
+
+    document.getElementById('btnNewProject').addEventListener('click', ()=> modalProj.show());
+    document.getElementById('formNewProj').addEventListener('submit', (e)=>{
+      e.preventDefault();
+      const name = document.getElementById('projName').value.trim();
+      const desc = document.getElementById('projDesc').value.trim();
+      if(name) createProject(name, desc);
+      document.getElementById('projName').value = '';
+      document.getElementById('projDesc').value = '';
+      modalProj.hide();
+    });
+
+    document.getElementById('emptyCreate').addEventListener('click', ()=> document.getElementById('btnNewProject').click());
+    document.getElementById('btnBack').addEventListener('click', ()=> window.location.href = 'categorias.html');
+  });
+</script>
+</body>
+</html>
